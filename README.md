@@ -23,7 +23,7 @@ The application runs in private subnets behind an Application Load Balancer with
 ## Live Application
 
 
-<img width="2542" height="1364" alt="Screenshot 2026-10-03 at 02 11 57" src="https://github.com/user-attachments/assets/17b322c8-f0c6-4497-8663-ee59adc2fbde" />
+![Threat Composer running at ecs.devopsbydishen.shop](docs/screenshots/live-application.png)
 
 
 ## Architecture
@@ -35,25 +35,10 @@ The application runs in private subnets behind an Application Load Balancer with
 
 Four GitHub Actions workflows are used:
 
-## Project Structure
-
-```text
-.
-├── .github/
-│   └── workflows/
-│       ├── apply.yaml
-│       ├── destroy.yaml
-│       ├── docker.yaml
-│       └── plan.yaml
-│
-├── app/
-│
-├── terraform/
-│
-├── .gitignore
-└── README.md
-
-```
+- `plan.yaml`: runs a Terraform plan when files under `terraform/` are pushed
+- `apply.yaml`: applies the infrastructure when started manually
+- `destroy.yaml`: destroys the infrastructure when started manually
+- `docker.yaml`: tests and builds the application, and deploys it when started manually
 
 ### Infrastructure
 
@@ -229,11 +214,11 @@ The GitHub Actions Docker workflow builds the application for:
 linux/amd64
 ```
 
-and, only during a manually approved deployment with no existing tag supplied, pushes the SHA-tagged image to Amazon ECR.
+and, only during a manually started deployment with no existing tag supplied, pushes the SHA-tagged image to Amazon ECR.
 
 ### 7. Deploy to ECS
 
-The pipeline registers a task-definition revision that references the immutable SHA-tagged image, updates the service, waits for ECS stability, checks the deployed image, and confirms that the ALB targets are healthy.
+The pipeline registers a task-definition revision that references the commit-SHA-tagged image, updates the service, waits for ECS stability, checks the deployed image, and confirms that the ALB targets are healthy.
 
 To release the current commit, manually run the workflow against `main` and leave the image-tag input blank. To roll back, supply a previously published ECR SHA tag instead. The workflow verifies that an explicitly supplied tag exists before registering and deploying the rollback revision.
 
@@ -265,9 +250,11 @@ Terraform planning is automated while infrastructure application is manually tri
 
 This separates infrastructure review from infrastructure modification and avoids automatically applying every Terraform change.
 
-### Immutable SHA Image Tags
+### Commit-SHA Image Tags
 
 Each application image is tagged with the source commit SHA. The workflow records that exact image in a new task-definition revision, verifies it after the service stabilises, and can redeploy an older SHA tag for rollback.
+
+The tags are unique by convention. The ECR repository currently allows tags to be overwritten, so immutability is not enforced.
 
 Terraform still defines the baseline task definition used when infrastructure is first created. Application releases create later revisions through CI so normal code delivery does not reapply the full infrastructure stack.
 
@@ -396,27 +383,27 @@ The infrastructure remains destroyed to avoid AWS charges. The new SHA-tag deplo
 
 ### Terraform Deployment
 
-<img width="2580" height="816" alt="Screenshot 2026-10-03 at 02 09 08" src="https://github.com/user-attachments/assets/1f0abd72-b5f5-4dd4-be30-6e392b7a1ad7" />
+![Successful Terraform Apply workflow run](docs/screenshots/terraform-apply.png)
 
 ### Application Deployment
 
-<img width="2554" height="593" alt="Screenshot 2026-10-03 at 02 09 21" src="https://github.com/user-attachments/assets/4c46775a-f91a-4242-acd5-0b74afc3b242" />
+![Successful application deployment workflow run](docs/screenshots/application-deployment.png)
 
 ### ECS Service
 
-<img width="2560" height="617" alt="Screenshot 2026-10-03 at 02 10 35" src="https://github.com/user-attachments/assets/c6ec6711-dfd4-42e4-bf9c-4bcec12a0980" />
+![ECS service with one of one Fargate tasks running](docs/screenshots/service.png)
 
 ### Healthy Target
 
-<img width="2557" height="1050" alt="Screenshot 2026-10-03 at 02 11 00" src="https://github.com/user-attachments/assets/2eebf979-3281-4a8e-b21b-07c89c58ad8e" />
+![ALB target group with one healthy target on port 3000](docs/screenshots/healthy-target.png)
 
 ### ECR Image
 
-<img width="2559" height="519" alt="Screenshot 2026-10-03 at 02 11 41" src="https://github.com/user-attachments/assets/36ba13e8-4544-43e3-a7cd-fbfe87d6aa19" />
+![Application image in Amazon ECR](docs/screenshots/ecr-image.png)
 
 ### CloudWatch Logs
 
-<img width="2558" height="986" alt="Screenshot 2026-10-03 at 02 13 18" src="https://github.com/user-attachments/assets/2dc253ad-08f1-44f4-a813-21e817e90941" />
+![Application startup logs in CloudWatch](docs/screenshots/cloudwatch-logs.png)
 
 ## Project Structure
 
@@ -438,16 +425,17 @@ The infrastructure remains destroyed to avoid AWS charges. The new SHA-tag deplo
 │   │   ├── route53/
 │   │   └── vpc/
 │   │
-│   ├── ecr.tf
+│   ├── backend.tf
 │   ├── iam.tf
 │   ├── main.tf
 │   ├── outputs.tf
-│   └── providers.tf
+│   ├── providers.tf
+│   └── variables.tf
 │
 ├── docs/
-│   ├── architecture.png
 │   └── screenshots/
 │
+├── ecs-threat-composer-architecture.svg
 └── README.md
 ```
 
